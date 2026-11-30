@@ -29,3 +29,5 @@ results/*
 
 # Environment variables
 .env
+# Local backups
+backups/
