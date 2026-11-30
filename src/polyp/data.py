@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 
+import albumentations as A
 import cv2
 import numpy as np
 import torch
@@ -11,12 +12,33 @@ from torch.utils.data import Dataset
 IMAGE_SIZE = 256
 MASK_THRESHOLD = 128
 
-# ImageNet normalisation values for the pretrained ResNet34 encoder.
 IMAGENET_MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
 IMAGENET_STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
 
-# RGB fill colour approximating the ImageNet mean.
 PADDING_COLOR = (124, 116, 104)
+
+
+def build_augmentation():
+    """Build training-only image and mask augmentations."""
+
+    return A.Compose([
+        A.HorizontalFlip(p=0.5),
+        A.VerticalFlip(p=0.5),
+        A.Rotate(
+            limit=15,
+            interpolation=cv2.INTER_LINEAR,
+            mask_interpolation=cv2.INTER_NEAREST,
+            border_mode=cv2.BORDER_CONSTANT,
+            fill=PADDING_COLOR,
+            fill_mask=0,
+            p=0.5,
+        ),
+        A.RandomBrightnessContrast(
+            brightness_limit=0.15,
+            contrast_limit=0.15,
+            p=0.3,
+        ),
+    ])
 
 
 class KvasirDataset(Dataset):
@@ -26,11 +48,15 @@ class KvasirDataset(Dataset):
         mask_dir,
         filenames,
         image_size=IMAGE_SIZE,
+        augment=False,
     ):
         self.image_dir = Path(image_dir)
         self.mask_dir = Path(mask_dir)
         self.filenames = list(filenames)
         self.image_size = image_size
+        self.augment = augment
+
+        self.transform = build_augmentation() if augment else None
 
         if not self.image_dir.exists():
             raise FileNotFoundError(self.image_dir)
@@ -98,10 +124,8 @@ class KvasirDataset(Dataset):
                 f"Image and mask dimensions differ: {filename}"
             )
 
-        # OpenCV loads images as BGR. Convert to RGB.
         image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
 
-        # Preserve aspect ratio and pad both to image_size x image_size.
         image = self._resize_and_pad(
             image,
             interpolation=cv2.INTER_LINEAR,
@@ -114,20 +138,19 @@ class KvasirDataset(Dataset):
             fill_value=0,
         )
 
-        # Convert JPEG mask values into binary segmentation labels.
         mask = (mask >= MASK_THRESHOLD).astype(np.float32)
 
-        # Scale image pixels to [0, 1].
-        image = image.astype(np.float32) / 255.0
+        # Apply geometric and image-only augmentations to training data.
+        if self.transform is not None:
+            transformed = self.transform(image=image, mask=mask)
+            image = transformed["image"]
+            mask = transformed["mask"]
 
-        # Apply ImageNet normalisation.
+        image = image.astype(np.float32) / 255.0
         image = (image - IMAGENET_MEAN) / IMAGENET_STD
 
-        # Convert image from HWC to CHW.
         image = np.transpose(image, (2, 0, 1))
-
-        # Add a channel dimension to the mask.
-        mask = np.expand_dims(mask, axis=0)
+        mask = np.expand_dims(mask.astype(np.float32), axis=0)
 
         image_tensor = torch.from_numpy(
             np.ascontiguousarray(image)

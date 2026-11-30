@@ -17,8 +17,11 @@ SPLIT_FILE = ROOT / "splits" / "kvasir_split.json"
 CONFIG_FILE = ROOT / "configs" / "baseline.yaml"
 
 
-def create_dataloaders():
-    with open(CONFIG_FILE, encoding="utf-8") as file:
+def create_dataloaders(config_path=None):
+    if config_path is None:
+        config_path = CONFIG_FILE
+
+    with open(config_path, encoding="utf-8") as file:
         config = yaml.safe_load(file)
 
     with open(SPLIT_FILE, encoding="utf-8") as file:
@@ -29,7 +32,10 @@ def create_dataloaders():
     seed = config["seed"]
 
     train_dataset = KvasirDataset(
-        IMAGE_DIR, MASK_DIR, splits["train"]
+        IMAGE_DIR,
+        MASK_DIR,
+        splits["train"],
+        augment=config["data"].get("augmentation", False),
     )
 
     validation_dataset = KvasirDataset(

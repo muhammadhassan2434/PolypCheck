@@ -19,10 +19,9 @@ ROOT = Path(__file__).resolve().parents[2]
 CONFIG_FILE = ROOT / "configs" / "baseline.yaml"
 
 
-def load_config():
-    with open(CONFIG_FILE, "r", encoding="utf-8") as file:
+def load_config(config_path):
+    with open(config_path, "r", encoding="utf-8") as file:
         return yaml.safe_load(file)
-
 
 def set_seed(seed):
     random.seed(seed)
@@ -111,8 +110,8 @@ def validate_one_epoch(model, loader, loss_function, device, max_batches=None):
     }
 
 
-def main(smoke_test=False):
-    config = load_config()
+def main(smoke_test=False, config_path=CONFIG_FILE):
+    config = load_config(config_path)
 
     seed = config["seed"]
     set_seed(seed)
@@ -125,7 +124,7 @@ def main(smoke_test=False):
             "Full training on CPU is disabled. Use Kaggle or Colab GPU."
         )
 
-    train_loader, validation_loader, _ = create_dataloaders()
+    train_loader, validation_loader, _ = create_dataloaders(config_path)
 
     model = build_model(pretrained=True).to(device)
     loss_function = DiceBCELoss()
@@ -146,6 +145,7 @@ def main(smoke_test=False):
     )
 
     checkpoint_dir = ROOT / "results" / "checkpoints"
+    checkpoint_path = checkpoint_dir / f'{config["experiment_name"]}_best.pth'
     history_file = ROOT / "results" / f'{config["experiment_name"]}_history.json'
 
     checkpoint_dir.mkdir(parents=True, exist_ok=True)
@@ -196,7 +196,7 @@ def main(smoke_test=False):
                     "best_val_dice": best_val_dice,
                     "config": config,
                 },
-                checkpoint_dir / "baseline_best.pth",
+                checkpoint_path,
             )
 
             print("Best model checkpoint saved.")
@@ -217,19 +217,32 @@ def main(smoke_test=False):
     else:
         print("\nTraining completed.")
         print(f"Best validation Dice: {best_val_dice:.4f}")
-        print(f"Checkpoint: {checkpoint_dir / 'baseline_best.pth'}")
+        print(f"Checkpoint: {checkpoint_path}")
         print(f"History: {history_file}")
+
 
 
 if __name__ == "__main__":
     import argparse
 
     parser = argparse.ArgumentParser()
+
     parser.add_argument(
         "--smoke-test",
         action="store_true",
         help="Run one epoch with only two batches for pipeline verification.",
     )
+
+    parser.add_argument(
+        "--config",
+        type=Path,
+        default=CONFIG_FILE,
+        help="Path to the experiment configuration YAML file.",
+    )
+
     args = parser.parse_args()
 
-    main(smoke_test=args.smoke_test)
+    main(
+        smoke_test=args.smoke_test,
+        config_path=args.config,
+    )
