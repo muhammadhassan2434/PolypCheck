@@ -1,0 +1,30 @@
+
+experiment_name: mc_dropout
+seed: 42
+
+data:
+  image_size: 256
+  batch_size: 8
+  num_workers: 0
+  mask_threshold: 128
+  augmentation: true
+
+model:
+  architecture: unet
+  encoder: resnet34
+  encoder_weights: imagenet
+  dropout_probability: 0.2
+
+training:
+  epochs: 30
+  learning_rate: 0.0001
+  weight_decay: 0.0001
+  early_stopping_patience: 7
+  scheduler:
+    factor: 0.5
+    patience: 3
+
+evaluation:
+  threshold: 0.5
+  mc_dropout:
+    num_samples: 30

@@ -126,7 +126,12 @@ def main(smoke_test=False, config_path=CONFIG_FILE):
 
     train_loader, validation_loader, _ = create_dataloaders(config_path)
 
-    model = build_model(pretrained=True).to(device)
+    dropout_probability = config["model"].get("dropout_probability", 0.0)
+
+    model = build_model(
+      pretrained=True,
+      dropout_probability=dropout_probability,
+    ).to(device)
     loss_function = DiceBCELoss()
 
     optimizer = optim.AdamW(

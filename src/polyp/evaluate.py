@@ -100,13 +100,21 @@ def main():
         weights_only=False,
     )
 
-    threshold = checkpoint["config"]["evaluation"]["threshold"]
+    experiment_config = checkpoint["config"]
+
+    threshold = experiment_config["evaluation"]["threshold"]
+    dropout_probability = experiment_config["model"].get(
+      "dropout_probability", 0.0
+    )
 
     _, _, test_loader = create_dataloaders(config_path)
 
-    model = build_model(pretrained=False)
+    model = build_model(
+      pretrained=False,
+      dropout_probability=dropout_probability,
+    ).to(device)
+
     model.load_state_dict(checkpoint["model_state_dict"])
-    model.to(device)
     model.eval()
 
     image_results = []
