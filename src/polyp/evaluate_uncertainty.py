@@ -332,7 +332,7 @@ def main():
     elif not output_path.is_absolute():
         output_path = ROOT / output_path
 
-        torch.manual_seed(42)
+    torch.manual_seed(42)
 
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(42)
@@ -386,8 +386,6 @@ def main():
         threshold=threshold,
         num_samples=num_samples,
     )
-
-    return float(np.mean(values))
 
     results["experiment"] = experiment_name
     results["evaluation_device"] = str(device)
